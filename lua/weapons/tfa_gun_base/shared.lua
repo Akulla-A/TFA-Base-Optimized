@@ -937,30 +937,40 @@ function SWEP:IronSights()
 		local thresh = owent:GetRunSpeed() * 0.6
 		issprinting = (vel.x * vel.x + vel.y * vel.y) > thresh * thresh and owent:KeyDown(IN_SPEED)
 	end
-	local sv_toggle = owent.tfa_ironsights_toggle or false
-	local sv_resight = owent.tfa_ironsights_resight or false
+	local sv_toggle = SERVER and owent:GetInfoNum("cl_tfa_ironsights_toggle", 0) or 0
 
 	if not (self.data and self.data.ironsights == 0) then
-		if sv_toggle then
-			issighting = self:GetIronSightsRaw()
-			if owent.tfa_ironsights_press then
-				issighting = not issighting
-				self:SetIronSightsRaw(issighting)
-				if (CLIENT and IsFirstTimePredicted()) or (SERVER and sp) then
-					owent.tfa_ironsights_press = false
+		if CLIENT then
+			if not ironsights_toggle_cvar:GetBool() then
+				if owent:KeyDown(IN_ATTACK2) then
+					issighting = true
+				end
+			else
+				issighting = self:GetIronSightsRaw()
+
+				if owent:KeyPressed(IN_ATTACK2) then
+					issighting = not issighting
+					self:SetIronSightsRaw(issighting)
 				end
 			end
 		else
-			if owent.tfa_ironsights_down then
-				issighting = true
+			if sv_toggle == 0 then
+				if owent:KeyDown(IN_ATTACK2) then
+					issighting = true
+				end
 			else
-				issighting = false
+				issighting = self:GetIronSightsRaw()
+
+				if owent:KeyPressed(IN_ATTACK2) then
+					issighting = not issighting
+					self:SetIronSightsRaw(issighting)
+				end
 			end
 		end
 	end
 
-	if sv_toggle then
-		if not sv_resight then
+	if ( CLIENT and ironsights_toggle_cvar:GetBool() ) or ( SERVER and sv_toggle == 1 ) then
+		if not ( ( CLIENT and ironsights_resight_cvar:GetBool() ) or ( SERVER and owent:GetInfoNum("cl_tfa_ironsights_resight", 0) == 1 ) ) then
 			if issprinting then
 				issighting = false
 			end
