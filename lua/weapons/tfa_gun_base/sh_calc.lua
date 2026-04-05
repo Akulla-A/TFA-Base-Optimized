@@ -27,6 +27,7 @@ function SWEP:CalculateRatios()
 	spr = self:GetSprinting()
 	ist = is and 1 or 0
 	sprt = spr and 1 or 0
+
 	local adstransitionspeed
 	if is then
 		adstransitionspeed = 15
@@ -35,26 +36,43 @@ function SWEP:CalculateRatios()
 	else
 		adstransitionspeed = 12.5
 	end
+	
 	local ow = self:GetOwner()
 	local cr = ow:Crouching() and 1 or 0
+
 	if self.CrouchingRatio ~= cr then
 		self.CrouchingRatio = l_Lerp(ft * 15, self.CrouchingRatio or 0,cr)
 	end
-	self.SpreadRatio = l_mathClamp(self.SpreadRatio - self.Primary.SpreadRecovery * ft, 1, self.Primary.SpreadMultiplierMax)
-	self.RecoilRatio = l_mathClamp((self.RecoilRatio or 1) - self.Primary.RecoilRecovery * ft, 1, self.Primary.RecoilMultiplierMax)
+
+	if self.SpreadRatio != 1 then
+		self.SpreadRatio = l_mathClamp(self.SpreadRatio - self.Primary.SpreadRecovery * ft, 1, self.Primary.SpreadMultiplierMax)
+	end
+
+	local recoilRatio = self.RecoilRatio or 1
+	if self.RecoilRatio != 1 then
+		self.RecoilRatio = l_mathClamp(recoilRatio - self.Primary.RecoilRecovery * ft, 1, self.Primary.RecoilMultiplierMax)
+	end
+
 	if ist ~= self.IronSightsProgress then
 		self.IronSightsProgress = l_Lerp(ft * adstransitionspeed, self.IronSightsProgress, ist)
 	end
+
 	if sprt ~= self.SprintProgress then
 		self.SprintProgress = l_Lerp(ft * adstransitionspeed, self.SprintProgress, sprt)
 	end
+
 	if self.ProceduralHolsterEnabled or self.ProceduralReloadEnabled then
 		hlst = ( ( TFA.Enum.HolsterStatus[ stat ] and self.ProceduralHolsterEnabled ) or ( TFA.Enum.ReloadStatus[ stat ] and self.ProceduralReloadEnabled ) ) and 1 or 0
 		self.ProceduralHolsterProgress = l_Lerp(ft * 10 / self.ProceduralHolsterTime, self.ProceduralHolsterProgress, hlst)
 	end
-	self.InspectingProgress = l_Lerp(ft * 10, self.InspectingProgress, self.Inspecting and 1 or 0)
-	self.CLIronSightsProgress = self.IronSightsProgress --compatibility
-	jr_targ = l_ABS(ow:GetVelocity().z) * 0.002
+
+	if CLIENT then
+		self.InspectingProgress = l_Lerp(ft * 10, self.InspectingProgress, self.Inspecting and 1 or 0)
+		self.CLIronSightsProgress = self.IronSightsProgress
+	end
+
+	local vel_z = ow:GetVelocity().z
+	jr_targ = (vel_z < 0 and -vel_z or vel_z) * 0.002
 	self.JumpRatio = l_Lerp(ft * 20, self.JumpRatio, jr_targ)
 end
 

@@ -738,7 +738,8 @@ function SWEP:ProcessHoldType()
 	local stat = self:GetStatus()
 
 	if dynholdtypecvar:GetBool() then
-		if self:OwnerIsValid() and self:GetOwner():Crouching() then
+		local ow = self:GetOwner()
+		if self:OwnerIsValid() and ow:Crouching() then
 			targhold = self.CrouchHoldType
 		else
 			if self:GetIronSights() then
