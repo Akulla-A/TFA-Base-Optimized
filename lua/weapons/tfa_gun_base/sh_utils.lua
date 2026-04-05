@@ -232,15 +232,19 @@ Notes:    Non.
 Purpose:  Utility
 ]]--
 function SWEP:IsSafety()
-	if not self.FireModes then return false end
-	local fm = self.FireModes[self:GetFireMode()] or self.FireModes[1]
-	local fmn = fm and string.lower(tostring(fm)) or ""
-
-	if fmn == "safe" or fmn == "holster" then
-		return true
-	else
+	if not self.FireModes then
 		return false
 	end
+
+	if not self.loweredFireModes then
+		self.loweredFireModes = {}
+		for k, v in pairs(self.FireModes) do
+			self.loweredFireModes[k] = string.lower(v)
+		end
+	end
+
+	local fm = self.loweredFireModes[self:GetFireMode()] or self.loweredFireModes[1]
+	return fm == "safe" or fm == "holster"
 end
 
 function SWEP:UpdateMuzzleAttachment()
