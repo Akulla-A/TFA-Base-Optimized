@@ -34,113 +34,93 @@ local function tfaAddBaseFallbacks(swep)
 	if swep._TFA_BaseNWInitialized then return end
 	swep._TFA_BaseNWInitialized = true
 
+	tfaEnsureNW2(swep)
+
 	swep.SetIronSightsRaw = swep.SetIronSightsRaw or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Bool("IronSightsRaw", val and true or false)
 	end
 
 	swep.GetIronSightsRaw = swep.GetIronSightsRaw or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Bool("IronSightsRaw", false)
 	end
 
 	swep.SetSprinting = swep.SetSprinting or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Bool("Sprinting", val and true or false)
 	end
 
 	swep.GetSprinting = swep.GetSprinting or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Bool("Sprinting", false)
 	end
 
 	swep.SetSilenced = swep.SetSilenced or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Bool("Silenced", val and true or false)
 	end
 
 	swep.GetSilenced = swep.GetSilenced or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Bool("Silenced", false)
 	end
 
 	swep.SetShotgunCancel = swep.SetShotgunCancel or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Bool("ShotgunCancel", val and true or false)
 	end
 
 	swep.GetShotgunCancel = swep.GetShotgunCancel or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Bool("ShotgunCancel", false)
 	end
 
 	swep.SetStatus = swep.SetStatus or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Int("Status", val or 0)
 	end
 
 	swep.GetStatus = swep.GetStatus or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Int("Status", (TFA and TFA.Enum and TFA.Enum.STATUS_IDLE) or 0)
 	end
 
 	swep.SetStatusEnd = swep.SetStatusEnd or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Float("StatusEnd", val or 0)
 	end
 
 	swep.GetStatusEnd = swep.GetStatusEnd or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Float("StatusEnd", 0)
 	end
 
 	swep.SetNextIdleAnim = swep.SetNextIdleAnim or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Float("NextIdleAnim", val or 0)
 	end
 
 	swep.GetNextIdleAnim = swep.GetNextIdleAnim or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Float("NextIdleAnim", 0)
 	end
 
 	swep.SetFireMode = swep.SetFireMode or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Int("FireMode", val or 0)
 	end
 
 	swep.GetFireMode = swep.GetFireMode or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Int("FireMode", 0)
 	end
 
 	swep.SetLastActivity = swep.SetLastActivity or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Int("LastActivity", val or 0)
 	end
 
 	swep.GetLastActivity = swep.GetLastActivity or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Int("LastActivity", 0)
 	end
 
 	swep.SetBurstCount = swep.SetBurstCount or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Int("BurstCount", val or 0)
 	end
 
 	swep.GetBurstCount = swep.GetBurstCount or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Int("BurstCount", 0)
 	end
 
 	swep.SetSwapTarget = swep.SetSwapTarget or function(self, val)
-		tfaEnsureNW2(self)
 		self:SetNW2Entity("SwapTarget", val)
 	end
 
 	swep.GetSwapTarget = swep.GetSwapTarget or function(self)
-		tfaEnsureNW2(self)
 		return self:GetNW2Entity("SwapTarget")
 	end
 end
@@ -769,7 +749,12 @@ function SWEP:PlayerThinkCL()
 	self.BlowbackCurrentRoot = l_mathApproach(self.BlowbackCurrentRoot, 0, self.BlowbackCurrentRoot * ft * 15)
 end
 
-local waittime, is, spr
+local waittime, is, spr, ct, stat, statend, lact
+
+local STATUS_RELOADING_WAIT        = TFA.Enum.STATUS_RELOADING_WAIT
+local STATUS_RELOADING_SHOTGUN_END = TFA.Enum.STATUS_RELOADING_SHOTGUN_END
+local STATUS_SHOOTING_PA           = TFA.Enum.STATUS_SHOOTING
+local STATUS_PUMP                  = TFA.Enum.STATUS_PUMP
 
 function SWEP:Think2()
 	if not self.hasAtt then self.hasAtt = true TFAApplyAttachmentOuter(self) end
@@ -790,7 +775,8 @@ function SWEP:Think2()
 	self:ProcessFireMode()
 	self:ProcessHoldType()
 	self:ReloadCV()
-	is, spr = self:IronSights()
+	self:IronSights()
+
 	is = self:GetIronSights()
 	ct = l_ct()
 	stat = self:GetStatus()
@@ -819,7 +805,7 @@ function SWEP:Think2()
 			else
 				waittime = self:GetActivityLength( self:GetLastActivity(), false ) - self:GetActivityLength( self:GetLastActivity(), true )
 				if waittime > 0.01 then
-					finalstat = TFA.GetStatus("reloading_wait")
+					finalstat = STATUS_RELOADING_WAIT
 					self:SetStatusEnd( ct + waittime )
 				else
 					finalstat = self:LoadShell()
@@ -840,7 +826,7 @@ function SWEP:Think2()
 				waittime = 0
 			end
 			if waittime > 0.01 then
-				finalstat = TFA.GetStatus("reloading_wait")
+				finalstat = STATUS_RELOADING_WAIT
 				self:SetStatusEnd( ct + waittime )
 			else
 				if self:Ammo1() <= 0 or self:Clip1() >= self:GetPrimaryClipSize() or self:GetShotgunCancel() then
@@ -856,11 +842,11 @@ function SWEP:Think2()
 			self:CompleteReload()
 			waittime = self:GetActivityLength( self:GetLastActivity(), false ) - self:GetActivityLength( self:GetLastActivity(), true )
 			if waittime > 0.01 then
-				finalstat = TFA.GetStatus("reloading_wait")
+				finalstat = STATUS_RELOADING_WAIT
 				self:SetStatusEnd( ct + waittime )
 			end
 			--self:SetStatusEnd( self:GetNextPrimaryFire() )
-		elseif stat == TFA.GetStatus("reloading_wait") and self.Shotgun then
+		elseif stat == STATUS_RELOADING_WAIT and self.Shotgun then
 			if self:Ammo1() <= 0 or self:Clip1() >= self:GetPrimaryClipSize() or self:GetShotgunCancel() then
 				finalstat = TFA.Enum.STATUS_RELOADING_SHOTGUN_END
 				_,tanim = self:ChooseShotgunPumpAnim()
@@ -872,11 +858,11 @@ function SWEP:Think2()
 		elseif stat == TFA.Enum.STATUS_SILENCER_TOGGLE then
 			self:SetSilenced( not self:GetSilenced() )
 			self.Silenced = self:GetSilenced()
-		elseif stat == TFA.GetStatus("reloading_shotgun_end") and self.Shotgun then
+		elseif stat == STATUS_RELOADING_SHOTGUN_END and self.Shotgun then
 			self:SetShotgunCancel( false )
-		elseif self.PumpAction and stat == TFA.GetStatus("pump") then
+		elseif self.PumpAction and stat == STATUS_PUMP then
 			self:SetShotgunCancel( false )
-		elseif stat == TFA.GetStatus("shooting") and self.PumpAction then
+		elseif stat == STATUS_SHOOTING_PA and self.PumpAction then
 			if self:Clip1() == 0 and self.PumpAction.value_empty then
 				self:SetShotgunCancel( true )
 			elseif ( self.Primary.ClipSize < 0 or self:Clip1() > 0 ) and self.PumpAction.value then
@@ -921,7 +907,6 @@ function SWEP:Think2()
 end
 
 local issighting, issprinting = false, false
-local issighting_tmp
 local ironsights_toggle_cvar, ironsights_resight_cvar
 local ironsights_cv = GetConVar("sv_tfa_ironsights_enabled")
 local sprint_cv = GetConVar("sv_tfa_sprint_enabled")
@@ -948,58 +933,40 @@ function SWEP:IronSights()
 	self.is_old = self:GetIronSightsRaw()
 	self.spr_old = self:GetSprinting()
 	if sprint_cv:GetBool() and not self.IsKnife and not self.IsMelee then
-		issprinting = self.Owner:GetVelocity():Length2D() > self.Owner:GetRunSpeed() * 0.6 and self.Owner:KeyDown(IN_SPEED)
+		local vel = owent:GetVelocity()
+		local thresh = owent:GetRunSpeed() * 0.6
+		issprinting = (vel.x * vel.x + vel.y * vel.y) > thresh * thresh and owent:KeyDown(IN_SPEED)
 	end
-	vm = self.OwnerViewModel
+	local sv_toggle = owent.tfa_ironsights_toggle or false
+	local sv_resight = owent.tfa_ironsights_resight or false
 
 	if not (self.data and self.data.ironsights == 0) then
-		if CLIENT then
-			if not ironsights_toggle_cvar:GetBool() then
-				if owent:KeyDown(IN_ATTACK2) then
-					issighting = true
-				end
-			else
-				issighting = self:GetIronSightsRaw()
-
-				if owent:KeyPressed(IN_ATTACK2) then
-					issighting = not issighting
-					self:SetIronSightsRaw(issighting)
+		if sv_toggle then
+			issighting = self:GetIronSightsRaw()
+			if owent.tfa_ironsights_press then
+				issighting = not issighting
+				self:SetIronSightsRaw(issighting)
+				if (CLIENT and IsFirstTimePredicted()) or (SERVER and sp) then
+					owent.tfa_ironsights_press = false
 				end
 			end
 		else
-			if owent:GetInfoNum("cl_tfa_ironsights_toggle", 0) == 0 then
-				if owent:KeyDown(IN_ATTACK2) then
-					issighting = true
-				end
+			if owent.tfa_ironsights_down then
+				issighting = true
 			else
-				issighting = self:GetIronSightsRaw()
-
-				if owent:KeyPressed(IN_ATTACK2) then
-					issighting = not issighting
-					self:SetIronSightsRaw(issighting)
-				end
+				issighting = false
 			end
 		end
 	end
 
-	if ( ( CLIENT and ironsights_toggle_cvar:GetBool() ) or ( SERVER and owent:GetInfoNum("cl_tfa_ironsights_toggle", 0) == 1 ) ) and not ( ( CLIENT and ironsights_resight_cvar:GetBool() ) or ( SERVER and owent:GetInfoNum("cl_tfa_ironsights_resight", 0) == 1 ) ) then
-		if issprinting then
-			issighting = false
-		end
+	if sv_toggle then
+		if not sv_resight then
+			if issprinting then
+				issighting = false
+			end
 
-		if not TFA.Enum.IronStatus[stat] then
-			issighting = false
-		end
-		if self.BoltAction or self.BoltAction_Forced then
-			if stat == TFA.Enum.STATUS_SHOOTING then
-				if not self.LastBoltShoot then
-					self.LastBoltShoot = CurTime()
-				end
-				if CurTime() > self.LastBoltShoot + self.BoltTimerOffset then
-					issighting = false
-				end
-			else
-				self.LastBoltShoot = nil
+			if not TFA.Enum.IronStatus[stat] then
+				issighting = false
 			end
 		end
 	end
@@ -1016,27 +983,17 @@ function SWEP:IronSights()
 		self:SetIronSightsRaw(issighting)
 	end
 
-	issighting_tmp = issighting
-
-	if issprinting then
-		issighting = false
-	end
-
-	if stat ~= TFA.Enum.STATUS_IDLE and stat ~= TFA.Enum.STATUS_SHOOTING then
-		issighting = false
-	end
-
-	if self:IsSafety() then
-		issighting = false
-		--issprinting = true
-	end
+	issighting = issighting
+		and not issprinting
+		and (stat == TFA.Enum.STATUS_IDLE or stat == TFA.Enum.STATUS_SHOOTING)
+		and not self:IsSafety()
 
 	if self.BoltAction or self.BoltAction_Forced then
 		if stat == TFA.Enum.STATUS_SHOOTING then
 			if not self.LastBoltShoot then
-				self.LastBoltShoot = CurTime()
+				self.LastBoltShoot = ct
 			end
-			if CurTime() > self.LastBoltShoot + self.BoltTimerOffset then
+			if ct > self.LastBoltShoot + self.BoltTimerOffset then
 				issighting = false
 			end
 		else
@@ -1045,11 +1002,12 @@ function SWEP:IronSights()
 	end
 
 	if (self.is_old_final ~= issighting) then
-
-		if (issighting == false) and ((CLIENT and IsFirstTimePredicted()) or (SERVER and sp)) then
-			self:EmitSound(self.IronOutSound or "TFA.IronOut")
-		elseif issighting == true and ((CLIENT and IsFirstTimePredicted()) or (SERVER and sp)) then
-			self:EmitSound(self.IronInSound or "TFA.IronIn")
+		if ((CLIENT and IsFirstTimePredicted()) or (SERVER and sp)) then
+			if (issighting == false) then
+				self:EmitSound(self.IronOutSound or "TFA.IronOut")
+			elseif issighting == true then
+				self:EmitSound(self.IronInSound or "TFA.IronIn")
+			end
 		end
 
 		if self.Sights_Mode == TFA.Enum.LOCOMOTION_LUA then--and stat == TFA.Enum.STATUS_IDLE then
@@ -1060,7 +1018,7 @@ function SWEP:IronSights()
 	local smi = ( self.Sights_Mode == TFA.Enum.LOCOMOTION_ANI ) and self.is_old_final ~= issighting
 	local spi = ( self.Sprint_Mode == TFA.Enum.LOCOMOTION_HYBRID or self.Sprint_Mode == TFA.Enum.LOCOMOTION_ANI ) and self.spr_old ~= issprinting
 
-	if ( smi or spi ) and ( self:GetStatus() == TFA.Enum.STATUS_IDLE or ( self:GetStatus() == TFA.Enum.STATUS_SHOOTING and not self.BoltAction ) ) and not self:GetShotgunCancel() then
+	if ( smi or spi ) and ( stat == TFA.Enum.STATUS_IDLE or ( stat == TFA.Enum.STATUS_SHOOTING and not self.BoltAction ) ) and not self:GetShotgunCancel() then
 		--self:SetNextIdleAnim(-1)
 		local toggle_is = self.is_old ~= issighting
 		if issighting and self.spr_old ~= issprinting then
@@ -1078,7 +1036,7 @@ function SWEP:IronSights()
 
 	self.is_old_final = issighting
 
-	return issighting_tmp, issprinting
+	return issighting, issprinting
 end
 
 SWEP.is_cached = nil

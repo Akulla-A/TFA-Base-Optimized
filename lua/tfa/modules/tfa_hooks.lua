@@ -196,6 +196,47 @@ if not Clockwork then
     end)
 end
 
+
+local cl_tfa_ironsights_toggle, cl_tfa_ironsights_resight
+local function UpdateTFAIronsightsIntent(ply, key, pressed)
+    if key ~= IN_ATTACK2 then return end
+    
+    local wep = ply:GetActiveWeapon()
+    if not IsValid(wep) or not wep.IsTFAWeapon then return end
+    if wep.data and wep.data.ironsights == 0 then return end
+    
+    local toggle = false
+    local resight = false
+    if CLIENT then
+        cl_tfa_ironsights_toggle = cl_tfa_ironsights_toggle or GetConVar("cl_tfa_ironsights_toggle")
+        toggle = cl_tfa_ironsights_toggle and cl_tfa_ironsights_toggle:GetBool() or false
+        cl_tfa_ironsights_resight = cl_tfa_ironsights_resight or GetConVar("cl_tfa_ironsights_resight")
+        resight = cl_tfa_ironsights_resight and cl_tfa_ironsights_resight:GetBool() or false
+    else
+        toggle = ply:GetInfoNum("cl_tfa_ironsights_toggle", 0) == 1
+        resight = ply:GetInfoNum("cl_tfa_ironsights_resight", 0) == 1
+    end
+    
+    ply.tfa_ironsights_toggle = toggle
+    ply.tfa_ironsights_resight = resight
+
+    if toggle then
+        if pressed then
+            ply.tfa_ironsights_press = true
+        end
+    else
+        ply.tfa_ironsights_down = pressed
+    end
+end
+
+hook.Add("KeyPress", "TFABase_Ironsights_KP", function(ply, key)
+    UpdateTFAIronsightsIntent(ply, key, true)
+end)
+
+hook.Add("KeyRelease", "TFABase_Ironsights_KR", function(ply, key)
+    UpdateTFAIronsightsIntent(ply, key, false)
+end)
+
 hook.Add("PlayerFootstep", "tfa_playerfootstep", function(plyv)
     local isc, _, wepAct = TFA.PlayerCarryingTFAWeapon(plyv)
     if isc and wepAct.Footstep and CLIENT then
